@@ -20,8 +20,8 @@ use crate::link::parse_list_id;
 use crate::local::{parse_folders, picture_type, LocalLibrary};
 use crate::song_order::{move_song, SongList};
 use crate::types::{
-    is_id_byte, parse_count, parse_play_report, parse_track, Download, HistoryPage, LastPlay,
-    ImportSourceTrack, Playlist, PlaylistSummary, SavedTrack, Track,
+    is_id_byte, parse_count, parse_play_report, parse_track, Download, HistoryPage,
+    ImportSourceTrack, LastPlay, Playlist, PlaylistSummary, SavedTrack, Track,
 };
 
 const MAX_NAME: usize = 200;
@@ -174,12 +174,10 @@ async fn import(State(app): AppState, body: Bytes) -> Result<(StatusCode, Json<P
     if tracks.is_empty() || sources.is_empty() {
         return Err(Error::bad("songs"));
     }
-    let made = app.db.write(|c| {
-        library::import_playlist(c, name, &tracks, &sources, list, now_ms())
-    })?;
+    let made =
+        app.db.write(|c| library::import_playlist(c, name, &tracks, &sources, list, now_ms()))?;
     Ok((StatusCode::CREATED, Json(made)))
 }
-
 
 fn parse_import_sources(value: &Value, max: usize) -> Result<Vec<ImportSourceTrack>> {
     let list = value.as_array().filter(|list| list.len() <= max);
