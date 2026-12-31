@@ -523,7 +523,25 @@ mod tests {
     #[tokio::test]
     async fn an_import_becomes_a_playlist_that_says_where_it_came_from() {
         let s = app().await;
-        let import = |list: &str, tracks: &[Track]| json!({ "youtubePlaylistId": list, "name": "Mock List", "tracks": tracks });
+        let import = |list: &str, tracks: &[Track]| {
+            let source_tracks: Vec<_> = tracks
+                .iter()
+                .enumerate()
+                .map(|(position, track)| {
+                    json!({
+                        "sourceVideoId": track.id.as_str(),
+                        "track": track,
+                        "position": position,
+                    })
+                })
+                .collect();
+            json!({
+                "youtubePlaylistId": list,
+                "name": "Mock List",
+                "tracks": tracks,
+                "sourceTracks": source_tracks,
+            })
+        };
         // More than axum reads without being told to: 5,000 songs are about 2 MB.
         let songs: Vec<_> =
             (0..5000).map(|n| song(n, &format!("Mock Artist {}", "x".repeat(150)))).collect();
