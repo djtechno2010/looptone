@@ -278,13 +278,6 @@ function useLibraryStore(notify: Notify): Library {
       if (!summary || !sourceId) return null;
       try {
         const preview = await getImportPreview(sourceId);
-        if (preview.skipped > 0) {
-          notify(
-            `Couldn't sync "${summary.name}" because ${preview.skipped} YouTube video(s) are unavailable. Nothing was changed; try again later.`,
-            "error",
-          );
-          return null;
-        }
         const r = await writes.run(`playlist:${id}`, () => postPlaylistSync(id, {
           youtubePlaylistId: sourceId,
           name: summary.name,
