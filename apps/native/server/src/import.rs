@@ -129,7 +129,7 @@ mod tests {
         // The search for song 3 fails: the video stays.
         let found = preview(&catalog, LIST).await.unwrap();
         assert_eq!(found.tracks, [song(1, "A"), audio.clone(), video(3)]);
-        assert_eq!(found.swaps, [ImportSwap { from: video(2), to: audio }]);
+        assert_eq!(found.swaps, [ImportSwap { from: video(2), to: audio.clone() }]);
         // One blocked video, and one that only the count on the page knows of.
         assert_eq!((found.skipped, found.duplicates, found.duration_ms), (2, 1, 600_000));
         assert_eq!((found.name.as_str(), found.youtube_playlist_id.as_str()), ("Mock List", LIST));
