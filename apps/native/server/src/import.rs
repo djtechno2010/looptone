@@ -22,12 +22,7 @@ fn same_song(a: &Track, b: &Track) -> bool {
     }
     let artists = |track: &Track| {
         normalize(
-            &track
-                .artists
-                .iter()
-                .map(|artist| artist.name.as_str())
-                .collect::<Vec<_>>()
-                .join(" "),
+            &track.artists.iter().map(|artist| artist.name.as_str()).collect::<Vec<_>>().join(" "),
         )
     };
     artists(a) == artists(b)
@@ -59,8 +54,8 @@ pub async fn preview(catalog: &Catalog, list_id: &str) -> Result<ImportPreview> 
         return Err(Error::Link(LinkProblem::Empty));
     }
     let entries = source.tracks.len();
-    let swapped = stream::iter(source.tracks.into_iter().enumerate())
-        .map(|(position, entry)| async move {
+    let swapped =
+        stream::iter(source.tracks.into_iter().enumerate()).map(|(position, entry)| async move {
             let to = official_audio(catalog, &entry).await;
             (position, entry, to)
         });
