@@ -11,8 +11,8 @@ use crate::db::now_ms;
 use crate::error::{Error, Result};
 use crate::song_order::{self, SongList};
 use crate::types::{
-    HistoryEntry, HistoryPage, ImportedFrom, LastPlay, Named, PlayReport, Playlist,
-    ImportSourceTrack, PlaylistSummary, SavedTrack, Track, TrackId,
+    HistoryEntry, HistoryPage, ImportSourceTrack, ImportedFrom, LastPlay, Named, PlayReport,
+    Playlist, PlaylistSummary, SavedTrack, Track, TrackId,
 };
 
 const COVERS: usize = 4;
@@ -428,11 +428,9 @@ pub fn sync_imported_playlist(
     now: i64,
 ) -> Result<Playlist> {
     let (youtube_id, imported_at): (Option<String>, Option<i64>) = c
-        .query_row(
-            "SELECT imported_from, imported_at FROM playlists WHERE id = ?1",
-            [id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
+        .query_row("SELECT imported_from, imported_at FROM playlists WHERE id = ?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
         .optional()?
         .ok_or_else(no_playlist)?;
     let youtube_id = youtube_id.ok_or_else(no_playlist)?;
@@ -468,8 +466,7 @@ pub fn sync_imported_playlist(
         .into_iter()
         .filter(|(track_id, _)| !old_imported.contains(track_id.as_str()))
         .collect();
-    c.prepare_cached("DELETE FROM playlist_import_tracks WHERE playlist_id = ?1")?
-        .execute([id])?;
+    c.prepare_cached("DELETE FROM playlist_import_tracks WHERE playlist_id = ?1")?.execute([id])?;
     save_import_sources(c, id, source_tracks)?;
     // `songs` is already in the importer's deduplicated order (including title/artist matches).
     let mut imported = Vec::new();
@@ -784,7 +781,8 @@ mod tests {
             )?;
             assert_eq!(ids(&synced), vec![id(2), id(4), id(3)]);
             Ok(())
-        }).unwrap();
+        })
+        .unwrap();
     }
 
     #[test]
