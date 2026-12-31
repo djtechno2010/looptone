@@ -23,13 +23,13 @@ import {
   deleteLike,
   deletePlaylist as deletePlaylistRequest,
   deleteTrack,
+  getImportPreview,
   getLikes,
   getPlaylist,
   getPlaylists,
   HttpError,
   patchPlaylist,
   patchTrack,
-  getImportPreview,
   postImport,
   postPlaylist,
   postPlaylistSync,
@@ -278,12 +278,14 @@ function useLibraryStore(notify: Notify): Library {
       if (!summary || !sourceId) return null;
       try {
         const preview = await getImportPreview(sourceId);
-        const r = await writes.run(`playlist:${id}`, () => postPlaylistSync(id, {
-          youtubePlaylistId: sourceId,
-          name: summary.name,
-          tracks: preview.tracks,
-          sourceTracks: preview.sourceTracks,
-        }));
+        const r = await writes.run(`playlist:${id}`, () =>
+          postPlaylistSync(id, {
+            youtubePlaylistId: sourceId,
+            name: summary.name,
+            tracks: preview.tracks,
+            sourceTracks: preview.sourceTracks,
+          }),
+        );
         if (r.ok) {
           dispatch({ type: "playlist", playlist: r.value });
           notify(`Synced "${summary.name}"`);
@@ -291,7 +293,10 @@ function useLibraryStore(notify: Notify): Library {
         }
         notify(`Couldn't sync "${summary.name}". ${OFFLINE}`, "error");
       } catch {
-        notify(`Couldn't read the YouTube playlist for "${summary.name}". Check your connection and try again.`, "error");
+        notify(
+          `Couldn't read the YouTube playlist for "${summary.name}". Check your connection and try again.`,
+          "error",
+        );
       }
       return null;
     },
