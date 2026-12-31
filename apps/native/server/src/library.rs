@@ -397,7 +397,7 @@ pub fn import_playlist(
     for source in source_tracks {
         save_track(c, &source.track)?;
     }
-    save_import_sources(c, &playlist.id, source_tracks)?;
+    save_import_sources(c, &playlist.summary.id, source_tracks)?;
     Ok(playlist)
 }
 
