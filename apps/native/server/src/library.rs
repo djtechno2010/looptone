@@ -427,9 +427,6 @@ pub fn sync_imported_playlist(
     source_tracks: &[ImportSourceTrack],
     now: i64,
 ) -> Result<Playlist> {
-    if source_tracks.is_empty() {
-        return Err(Error::bad("empty YouTube sync"));
-    }
     let (youtube_id, imported_at): (Option<String>, Option<i64>) = c
         .query_row(
             "SELECT imported_from, imported_at FROM playlists WHERE id = ?1",
@@ -786,6 +783,34 @@ mod tests {
                 9,
             )?;
             assert_eq!(ids(&synced), vec![id(2), id(4), id(3)]);
+            Ok(())
+        }).unwrap();
+    }
+
+    #[test]
+    fn syncing_with_no_available_youtube_videos_removes_imported_songs_but_keeps_manual_songs() {
+        let db = Db::in_memory();
+        db.write(|c| {
+            let first = song(1, "A");
+            let second = song(2, "A");
+            let source = vec![
+                ImportSourceTrack {
+                    source_video_id: first.id.to_string(),
+                    track: first.clone(),
+                    position: 0,
+                },
+                ImportSourceTrack {
+                    source_video_id: second.id.to_string(),
+                    track: second.clone(),
+                    position: 1,
+                },
+            ];
+            let made = import_playlist(c, "Source", &[first, second], &source, "PLmock", 7)?;
+            let playlist_id = made.summary.id;
+            add_tracks(c, &playlist_id, &[song(3, "Manual")], None, Some(8), 8)?;
+
+            let synced = sync_imported_playlist(c, &playlist_id, "PLmock", "Source", &[], &[], 9)?;
+            assert_eq!(ids(&synced), vec![id(3)]);
             Ok(())
         }).unwrap();
     }
