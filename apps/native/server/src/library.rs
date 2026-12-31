@@ -810,7 +810,8 @@ mod tests {
             let synced = sync_imported_playlist(c, &playlist_id, "PLmock", "Source", &[], &[], 9)?;
             assert_eq!(ids(&synced), vec![id(3)]);
             Ok(())
-        }).unwrap();
+        })
+        .unwrap();
     }
 
     #[test]
