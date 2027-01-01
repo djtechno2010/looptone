@@ -156,7 +156,7 @@ class PlaybackService : MediaBrowserServiceCompat() {
         loadedParents.add(parentId)
         result.detach()
         Thread({
-            val all = AndroidAutoCatalog.children(this, parentId)
+            val all = AndroidAutoCatalog.children(parentId)
             val children = if (options == null) all else {
                 val page = options.getInt(MediaBrowserCompat.EXTRA_PAGE, 0).coerceAtLeast(0)
                 val size = options.getInt(MediaBrowserCompat.EXTRA_PAGE_SIZE, 100).coerceIn(1, 100)

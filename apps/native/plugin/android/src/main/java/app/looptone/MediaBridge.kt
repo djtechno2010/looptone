@@ -12,6 +12,10 @@ import android.webkit.WebView
 import org.json.JSONObject
 
 object MediaBridge {
+    private const val ACTION_RETRIES = 20
+    private const val ACTION_RETRY_MS = 250L
+    private const val ACTION_TTL_MS = 15_000L
+
     private val main = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var context: Context? = null
@@ -85,10 +89,6 @@ object MediaBridge {
                     ),
                 )
             }
-
-            private const val ACTION_RETRIES = 20
-            private const val ACTION_RETRY_MS = 250L
-            private const val ACTION_TTL_MS = 15_000L
         }
     }
 }

@@ -1,11 +1,10 @@
 package app.looptone
 
-import android.content.Context
 import android.net.Uri
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaDescriptionCompat
-import android.webkit.CookieManager
 import android.util.Log
+import android.webkit.CookieManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -16,16 +15,16 @@ internal object AndroidAutoCatalog {
     const val SERVER = "http://127.0.0.1:4517"
     const val ROOT = "root"
 
-    fun children(context: Context, parentId: String): List<MediaBrowserCompat.MediaItem> {
+    fun children(parentId: String): List<MediaBrowserCompat.MediaItem> {
         if (parentId == ROOT) return categories()
         return try {
             when {
-                parentId == "root:playlists" -> playlists(context)
-                parentId == "root:liked" -> tracks(context, "liked", "/api/likes", "saved")
-                parentId == "root:downloads" -> tracks(context, "downloaded", "/api/downloads", "download")
-                parentId == "root:local" -> tracks(context, "local", "/api/local", "local")
-                parentId == "root:recent" -> tracks(context, "recent", "/api/recent?limit=100", "track")
-                parentId.startsWith("playlist:") -> playlistTracks(context, parentId)
+                parentId == "root:playlists" -> playlists()
+                parentId == "root:liked" -> tracks("liked", "/api/likes", "saved")
+                parentId == "root:downloads" -> tracks("downloaded", "/api/downloads", "download")
+                parentId == "root:local" -> tracks("local", "/api/local", "local")
+                parentId == "root:recent" -> tracks("recent", "/api/recent?limit=100", "track")
+                parentId.startsWith("playlist:") -> playlistTracks(parentId)
                 else -> emptyList()
             }
         } catch (e: Exception) {
@@ -42,14 +41,17 @@ internal object AndroidAutoCatalog {
         browsable("root:recent", "Recently played"),
     )
 
-    private fun playlists(context: Context): List<MediaBrowserCompat.MediaItem> =
-        array(context, "/api/playlists").map { playlist ->
+    private fun playlists(): List<MediaBrowserCompat.MediaItem> {
+        val playlists = array("/api/playlists")
+        return (0 until playlists.length()).map { index ->
+            val playlist = playlists.getJSONObject(index)
             browsable("playlist:${playlist.getString("id")}", playlist.getString("name"))
         }
+    }
 
-    private fun playlistTracks(context: Context, parentId: String): List<MediaBrowserCompat.MediaItem> {
+    private fun playlistTracks(parentId: String): List<MediaBrowserCompat.MediaItem> {
         val id = parentId.removePrefix("playlist:")
-        val playlist = objectAt(context, "/api/playlists/${Uri.encode(id)}")
+        val playlist = objectAt("/api/playlists/${Uri.encode(id)}")
         val tracks = playlist.getJSONArray("tracks")
         return (0 until tracks.length()).map { index ->
             playable(
@@ -61,14 +63,13 @@ internal object AndroidAutoCatalog {
     }
 
     private fun tracks(
-        context: Context,
         collection: String,
         path: String,
         shape: String,
     ): List<MediaBrowserCompat.MediaItem> {
         val result = when (shape) {
-            "local" -> objectAt(context, path).getJSONArray("tracks")
-            else -> array(context, path)
+            "local" -> objectAt(path).getJSONArray("tracks")
+            else -> array(path)
         }
         return (0 until result.length()).map { index ->
             val entry = result.getJSONObject(index)
@@ -77,13 +78,11 @@ internal object AndroidAutoCatalog {
         }
     }
 
-    private fun array(context: Context, path: String): JSONArray =
-        JSONArray(response(context, path))
+    private fun array(path: String): JSONArray = JSONArray(response(path))
 
-    private fun objectAt(context: Context, path: String): JSONObject =
-        JSONObject(response(context, path))
+    private fun objectAt(path: String): JSONObject = JSONObject(response(path))
 
-    private fun response(context: Context, path: String): String {
+    private fun response(path: String): String {
         val connection = URL("$SERVER$path").openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 5_000
