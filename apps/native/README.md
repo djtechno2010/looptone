@@ -93,6 +93,12 @@ build). It needs the Android SDK, the NDK (`NDK_HOME`) and a JDK. The APK is
 - `plugin/`: the Android half of the app, as a Tauri plugin, which Tauri adds to the build by
   itself. Its Kotlin (`plugin/android`) unpacks the UI, unpacks and updates yt-dlp
   (youtubedl-android) while the server already runs, and keeps playing with the screen off.
+- Android Auto and system media browsing use `PlaybackService`, an exported
+  `MediaBrowserServiceCompat` with the Automotive media declaration. Its browse tree reads current
+  playlists, liked songs, downloads, local files and recent tracks from the phone's Looptone API.
+  Selecting a playlist song routes the complete current playlist and selected position to the same
+  page player used by the app; YouTube playlist sync and manually added tracks remain server-owned.
+  Android Auto needs a device/emulator check in addition to the APK build.
 - Splash screen: `plugin/android/src/main/res` (`drawable/splash*.xml`, `values*/splash.xml`), held
   until the page has loaded by `Splash.kt`. Android 12 and newer draw the logo as an animation;
   older ones show it still.

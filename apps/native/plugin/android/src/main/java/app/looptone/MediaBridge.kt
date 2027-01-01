@@ -15,18 +15,43 @@ object MediaBridge {
     private val main = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var context: Context? = null
+    private var pendingAction: Triple<String, String?, Long>? = null
 
     /** Called once the app's webview exists: from then on its pages can reach Android. */
     fun attach(view: WebView) {
         webView = view
         context = view.context.applicationContext
         view.addJavascriptInterface(PageSide(), "LooptoneAndroid")
+        val pending = pendingAction
+        pendingAction = null
+        if (pending != null && System.currentTimeMillis() - pending.third < ACTION_TTL_MS) {
+            deliver(pending.first, pending.second, ACTION_RETRIES)
+        }
     }
 
-    /** Hand a button press to the page's player: play, pause, next or previous. */
-    fun send(action: String) {
-        val quoted = JSONObject.quote(action)
-        main.post { webView?.evaluateJavascript("window.looptoneMedia?.($quoted)", null) }
+    /** Hand a media control or selected catalog item to the page's player. */
+    fun send(action: String, mediaId: String? = null) {
+        main.post {
+            if (webView == null) {
+                pendingAction = Triple(action, mediaId, System.currentTimeMillis())
+            } else {
+                deliver(action, mediaId, ACTION_RETRIES)
+            }
+        }
+    }
+
+    private fun deliver(action: String, mediaId: String?, retries: Int) {
+        val view = webView ?: return
+        val args = listOfNotNull(JSONObject.quote(action), mediaId?.let { JSONObject.quote(it) })
+            .joinToString(",")
+        val script =
+            "(function(){if(typeof window.looptoneMedia!=='function')return false;" +
+                "window.looptoneMedia($args);return true;})()"
+        view.evaluateJavascript(script) { result ->
+            if (result != "true" && retries > 0) {
+                main.postDelayed({ deliver(action, mediaId, retries - 1) }, ACTION_RETRY_MS)
+            }
+        }
     }
 
     /** What the page calls. Its methods run on a background thread of the webview's. */
@@ -49,13 +74,21 @@ object MediaBridge {
                 PlaybackService.show(
                     context,
                     NowPlaying(
+                        id = state.optString("id"),
                         title = state.optString("title"),
                         artist = state.optString("artist"),
+                        album = state.optString("album"),
                         artworkUrl = state.optString("artworkUrl"),
+                        durationMs = state.optLong("durationMs"),
+                        positionMs = state.optLong("positionMs"),
                         playing = state.optBoolean("playing"),
                     ),
                 )
             }
+
+            private const val ACTION_RETRIES = 20
+            private const val ACTION_RETRY_MS = 250L
+            private const val ACTION_TTL_MS = 15_000L
         }
     }
 }
