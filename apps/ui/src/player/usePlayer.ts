@@ -2,6 +2,7 @@ import {
   current,
   ended,
   needsAutoplay,
+  type PlaylistId,
   type RadioFrom,
   SKIP_MS,
   type Track,
@@ -12,7 +13,12 @@ import {
 import { type Dispatch, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   deleteDislike,
+  getDownloads,
+  getLikes,
+  getLocal,
+  getPlaylist,
   getRadio,
+  getRecent,
   getSuggestions,
   prefetch,
   putDislike,
@@ -20,7 +26,7 @@ import {
   youtubeUnreachable,
 } from "../api";
 import { loadQueue, loadResume, loadVolume, saveQueue, saveResume, saveVolume } from "../storage";
-import { listenToAndroid, showOnAndroid } from "./androidMedia";
+import { androidQueueStart, listenToAndroid, showOnAndroid } from "./androidMedia";
 import { endKaraoke } from "./karaokeStore";
 import {
   finished,
@@ -248,7 +254,40 @@ export function usePlayer(notify: Notify): Player {
     );
   }, [seed]);
 
-  useMediaSession(audio, track, dispatch, resume);
+  const playFromAndroid = useCallback(
+    async (mediaId: string) => {
+      const [kind, source, position, selectedId] = mediaId.split("|", 4);
+      if (kind !== "queue" || !source || !position || !selectedId) return;
+      try {
+        let tracks: Track[];
+        if (source.startsWith("playlist:")) {
+          const playlist = await getPlaylist(source.slice("playlist:".length) as PlaylistId);
+          tracks = playlist?.tracks.map(({ track }) => track) ?? [];
+        } else if (source === "liked") {
+          tracks = (await getLikes()).map(({ track }) => track);
+        } else if (source === "downloaded") {
+          tracks = (await getDownloads()).map(({ track }) => track);
+        } else if (source === "local") {
+          tracks = (await getLocal()).tracks.map(({ track }) => track);
+        } else if (source === "recent") {
+          tracks = await getRecent(100);
+        } else {
+          return;
+        }
+        const start = androidQueueStart(tracks, position, selectedId);
+        if (start < 0) {
+          notify("That song is no longer available.", "error");
+          return;
+        }
+        dispatch({ type: "playNow", tracks, start });
+      } catch {
+        notify(`Couldn't load that song. ${SERVER_DOWN}`, "error");
+      }
+    },
+    [notify],
+  );
+
+  useMediaSession(audio, track, dispatch, resume, playFromAndroid);
 
   const dislike = (song: Track, onUndo?: () => void) => {
     const undo = () =>
@@ -316,6 +355,7 @@ function useMediaSession(
   track: Track | null,
   dispatch: Dispatch<PlayerAction>,
   resume: () => void,
+  playFromAndroid: (mediaId: string) => void,
 ) {
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
@@ -372,20 +412,30 @@ function useMediaSession(
 
   // The Android app's notification and lock screen, which the Media Session doesn't reach.
   useEffect(() => {
-    const show = () => showOnAndroid(track, !audio.paused);
+    const show = () => showOnAndroid(track, !audio.paused, audio.currentTime * 1000);
     show();
+    let updatedAt = 0;
+    const showPosition = () => {
+      if (Date.now() - updatedAt < 5000) return;
+      updatedAt = Date.now();
+      show();
+    };
     audio.addEventListener("play", show);
     audio.addEventListener("pause", show);
-    const stop = listenToAndroid((action) => {
+    audio.addEventListener("timeupdate", showPosition);
+    const stop = listenToAndroid((action, mediaId) => {
       if (action === "play") resume();
       else if (action === "pause") audio.pause();
       else if (action === "next") dispatch({ type: "next" });
-      else dispatch({ type: "previous", positionMs: audio.currentTime * 1000 });
+      else if (action === "previous")
+        dispatch({ type: "previous", positionMs: audio.currentTime * 1000 });
+      else if (mediaId) playFromAndroid(mediaId);
     });
     return () => {
       audio.removeEventListener("play", show);
       audio.removeEventListener("pause", show);
+      audio.removeEventListener("timeupdate", showPosition);
       stop();
     };
-  }, [audio, track, dispatch, resume]);
+  }, [audio, track, dispatch, resume, playFromAndroid]);
 }
